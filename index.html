@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Name picker</title>
+<meta name="claude:search" content="Name picker: a random name picker for classroom critiques and cold calls, drawn like names from a hat, where each selected name leaves the pool until it is returned or the round is reset. Swiss-style layout with a cobalt-blue rail, a huge selected name, a lime draw button and a history column, in light and dark modes. Saved class rosters, numbered slips, undo and full screen for projecting. Also called a student selector or raffle draw.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Inter+Tight:wght@700;800&display=swap" rel="stylesheet">
+<style>
+/* Fixed accents, identical in both themes */
+body{--blue:#1433d6;--lime:#dce94e;--on-blue:#fff;--on-lime:#000}
+body,body[data-theme=light]{--bg:#fff;--ink:#000;--mut:#666;--rule:#cfcfcf;color-scheme:light}
+body[data-theme=dark]{--bg:#000;--ink:#fff;--mut:#9c9c9c;--rule:#3d3d3d;color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,"Helvetica Neue",Helvetica,Arial,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3,p{margin:0}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.lk{background:none;border:0;padding:0;min-height:44px;font-weight:500;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:.2em}
+.lk:disabled{color:var(--mut);cursor:not-allowed;text-decoration-thickness:1px}
+.ico{display:grid;place-items:center;width:44px;height:44px;padding:0;border:0;background:none;color:var(--ink)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<script>try{var t=localStorage.getItem('critique-picker-theme');document.body.dataset.theme=t==='dark'||t==='light'?t:(matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light')}catch(e){document.body.dataset.theme=matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}</script>
+
+<style>
+.app{--rail:112px;--ext:168px;--hist:300px;display:grid;min-height:100vh;min-height:100dvh;background:var(--bg);color:var(--ink);
+  grid-template-columns:var(--rail) var(--ext) minmax(0,1fr) var(--hist);grid-template-rows:auto minmax(0,1fr);
+  grid-template-areas:"title title head tools" "rail main main hist"}
+.title{grid-area:title;background:var(--blue);color:var(--on-blue);padding:26px 28px 30px}
+.title h1{font:800 clamp(28px,2.7vw,42px)/1 "Inter Tight",Inter,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.03em}
+.rail{grid-area:rail;background:var(--blue)}
+.head{grid-area:head;display:flex;flex-wrap:wrap;align-items:center;gap:10px clamp(20px,3vw,48px);padding:18px clamp(20px,3.5vw,56px)}
+.tools{grid-area:tools;display:flex;align-items:center;justify-content:flex-end;gap:14px;padding:18px 22px}
+.sel{position:relative}
+.sel select{appearance:none;-webkit-appearance:none;background:var(--bg);color:var(--ink);border:1.5px solid var(--ink);border-radius:4px;min-height:50px;padding:8px 48px 8px 16px;font-size:clamp(17px,1.6vw,21px);font-weight:500;max-width:min(380px,62vw);text-overflow:ellipsis}
+.sel::after{content:"";position:absolute;right:19px;top:50%;width:9px;height:9px;border-right:2.2px solid var(--ink);border-bottom:2.2px solid var(--ink);transform:translateY(-70%) rotate(45deg);pointer-events:none}
+.head .lk{font-size:clamp(17px,1.6vw,21px)}
+.seg{display:inline-flex;border:1.5px solid var(--ink)}
+.seg button{min-height:44px;padding:0 14px;border:0;background:transparent;color:var(--ink);font-weight:600;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#fs .x,#fs.on .o{display:none}#fs.on .x{display:block}
+main{grid-area:main;border-top:1px solid var(--ink);border-left:1px solid var(--ink);padding:clamp(28px,5vw,72px) clamp(20px,4.5vw,68px);overflow:auto}
+.hist{grid-area:hist;border-top:1px solid var(--ink);border-left:1px solid var(--ink);display:flex;flex-direction:column;min-height:0}
+@media(min-width:900px) and (min-height:640px){.app{height:100vh;height:100dvh}}
+@media(max-width:1180px){.app{--rail:72px;--ext:150px;--hist:260px}}
+@media(max-width:899px){
+  .app{--rail:36px;grid-template-columns:var(--rail) auto minmax(0,1fr);grid-template-rows:auto auto auto 1fr;grid-template-areas:"title title tools" "rail head head" "rail main main" "rail hist hist"}
+  .head{border-top:1px solid var(--ink);border-left:1px solid var(--ink);padding:12px 18px;gap:8px 20px}
+  .sel select{max-width:none;min-width:0}.sel{flex:1 1 180px}.sel select{width:100%}
+  .tools{padding:12px 14px}
+}
+@media(max-width:560px){.app{--rail:14px}.title{padding:18px 18px 20px}.title h1{font-size:28px}.tools{gap:6px;padding:10px}.seg button{padding:0 11px}}
+.app:fullscreen{height:100vh;overflow:auto}
+</style>
+<div class="app" id="app">
+  <div class="title"><h1>Name<br>picker</h1></div>
+  <div class="head">
+    <div class="sel"><label class="sr" for="cls">Active class</label><select id="cls"></select></div>
+    <button class="lk" id="edit" type="button" aria-haspopup="dialog">Edit roster</button>
+  </div>
+  <div class="tools">
+    <div class="seg" role="group" aria-label="Color theme"><button type="button" data-t="light" aria-pressed="true">Light</button><button type="button" data-t="dark" aria-pressed="false">Dark</button></div>
+    <button class="ico" id="fs" type="button" aria-label="Enter full screen" hidden>
+      <svg class="o" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" aria-hidden="true"><path d="M3 9V3h6M15 3h6v6M21 15v6h-6M9 21H3v-6"/></svg>
+      <svg class="x" viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="square" aria-hidden="true"><path d="M9 3v6H3M15 3v6h6M15 21v-6h6M9 21v-6H3"/></svg>
+    </button>
+  </div>
+  <div class="rail" aria-hidden="true"></div>
+
+  <style>
+  .lbl{font:700 clamp(18px,1.9vw,26px)/1.2 Inter,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.01em}
+  .nbox{height:clamp(110px,30vh,300px);display:flex;align-items:center;overflow:hidden;margin:clamp(6px,1.2vw,16px) 0 clamp(18px,2.6vw,34px)}
+  #name{display:block;width:100%;font:800 80px/.95 "Inter Tight",Inter,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.045em;padding:.04em .04em .08em 0;overflow-wrap:normal;word-break:normal;hyphens:none}
+  #name.ph{color:var(--mut)}
+  #name.dim{opacity:.1;transition:opacity .2s}
+  #name.rev{animation:rev .36s cubic-bezier(.2,.8,.2,1)}
+  @keyframes rev{from{opacity:0;transform:translateY(.14em)}}
+  #draw{display:flex;align-items:center;justify-content:center;width:100%;min-height:clamp(64px,9.5vh,104px);padding:12px 20px;border:0;border-radius:0;background:var(--lime);color:var(--on-lime);font:800 clamp(22px,2.9vw,40px)/1.1 "Inter Tight",Inter,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.02em}
+  #draw:hover{box-shadow:inset 0 0 0 3px var(--on-lime)}
+  #draw:active{transform:translateY(1px)}
+  #draw[aria-disabled=true]{cursor:progress}
+  .meta{margin-top:clamp(16px,2vw,28px);font-size:clamp(18px,1.8vw,24px);font-variant-numeric:tabular-nums}
+  .acts{margin-top:4px}.acts .lk{font-size:clamp(17px,1.6vw,22px)}
+  .kbd{margin-top:22px;font-size:14px;color:var(--mut)}
+  @media(hover:none){.kbd{display:none}}
+  .app:fullscreen .nbox{height:clamp(140px,40vh,460px)}
+  .app:fullscreen .kbd{display:none}
+  </style>
+  <main>
+    <p class="lbl" id="lbl">Selected for critique</p>
+    <div class="nbox" id="nbox"><span id="name"></span></div>
+    <button id="draw" type="button">Draw next name</button>
+    <p class="meta" id="meta"></p>
+    <div class="acts"><button class="lk" id="undo" type="button">Undo last draw</button></div>
+    <p class="kbd">Space draws the next name · Z undoes the last draw</p>
+    <div class="sr" id="live" aria-live="polite" aria-atomic="true"></div>
+  </main>
+
+  <style>
+  .hist h2{font:700 clamp(20px,2vw,28px)/1.1 Inter,"Helvetica Neue",Arial,sans-serif;letter-spacing:-.01em;margin-left:clamp(20px,2.4vw,32px);padding:clamp(24px,3.2vw,46px) 0 18px;border-bottom:1px solid var(--rule)}
+  .hist h2:focus{outline:none}.hist h2:focus-visible{outline:3px solid var(--ink)}
+  .hlist{list-style:none;margin:0;padding:12px 0 8px clamp(20px,2.4vw,32px);counter-reset:h;flex:1;overflow:auto}
+  .hlist li{display:flex;align-items:center;gap:12px;min-height:50px;padding-right:16px;counter-increment:h;font-size:clamp(18px,1.8vw,24px);line-height:1.2}
+  .hlist li::before{content:counter(h);min-width:2ch;font-size:14px;color:var(--mut);font-variant-numeric:tabular-nums}
+  .hlist .n{flex:1;overflow-wrap:anywhere}
+  .hlist .last .n{font-weight:700;box-shadow:inset 4px 0 0 var(--blue);padding-left:12px}
+  .hlist .ret{font-size:15px}
+  @media(hover:hover){.hlist .ret{opacity:0}.hlist li:hover .ret,.hlist .ret:focus-visible{opacity:1}}
+  .hempty{color:var(--mut);padding:14px clamp(20px,2.4vw,32px);font-size:17px}
+  .hfoot{margin-left:clamp(20px,2.4vw,32px);padding:10px 0 22px;border-top:1px solid var(--rule)}
+  .hfoot .lk{font-size:17px}
+  </style>
+  <aside class="hist" aria-labelledby="histH">
+    <h2 id="histH" tabindex="-1">History</h2>
+    <ol class="hlist" id="hlist"></ol>
+    <p class="hempty" id="hempty">No names drawn yet.</p>
+    <div class="hfoot"><button class="lk" id="reset" type="button">Reset round</button></div>
+  </aside>
+</div>
+
+<style>
+dialog{background:var(--bg);color:var(--ink);border:1.5px solid var(--ink);border-radius:0;padding:0}
+dialog::backdrop{background:rgba(0,0,0,.55)}
+.drawer{position:fixed;inset:0 0 0 auto;margin:0;width:min(520px,100vw);height:100vh;height:100dvh;max-height:none;max-width:none;border-width:0 0 0 1.5px;display:none;flex-direction:column}
+.drawer[open]{display:flex;animation:slide .26s cubic-bezier(.2,.8,.2,1)}
+@keyframes slide{from{transform:translateX(40px);opacity:0}}
+.dh{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:18px 18px 18px 28px;border-bottom:1px solid var(--ink)}
+.dh h2{font:800 28px/1.1 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em}
+.db{overflow:auto;flex:1}
+.db section{padding:24px 28px 26px;border-bottom:1px solid var(--rule)}
+.db h3{font-size:20px;font-weight:700;margin-bottom:10px}
+.db label{display:block;font-weight:600;margin:0 0 6px}
+.db section>label:not(:first-child){margin-top:18px}
+textarea,input{width:100%;background:var(--bg);color:var(--ink);border:1.5px solid var(--ink);border-radius:0;padding:10px 12px;min-height:48px;font-size:16px}
+textarea{min-height:220px;resize:vertical;line-height:1.5}
+.note{font-size:14px;color:var(--mut);margin-top:8px}
+.btn{min-height:48px;padding:0 20px;border:1.5px solid var(--ink);border-radius:0;background:var(--ink);color:var(--bg);font-weight:700}
+.btn.sec{background:transparent;color:var(--ink)}
+.db .btn{margin-top:14px}
+.inl{display:flex;flex-wrap:wrap;gap:8px}.inl input{flex:1 1 160px;width:auto}.inl .btn{margin-top:0}
+.msg{min-height:1.5em;margin-top:10px;font-size:14px;font-weight:600}
+.clist{list-style:none;margin:0;padding:0}
+.clist li{display:flex;flex-wrap:wrap;align-items:center;gap:4px 18px;padding:6px 0;border-top:1px solid var(--rule)}
+.clist li:last-child{border-bottom:1px solid var(--rule)}
+.clist .cn{flex:1 1 160px;font-weight:600}.clist small{font-weight:400;color:var(--mut);font-size:14px}
+.clist .act{font-size:14px;font-weight:700;padding:3px 8px;border:1.5px solid var(--ink)}
+.cfm{width:min(460px,calc(100vw - 32px));padding:28px}
+.cfm h2{font:800 26px/1.15 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em}
+.cfm p{margin-top:10px}
+.cb{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px;margin-top:26px}
+</style>
+<dialog class="drawer" id="drawer" aria-labelledby="dT">
+  <div class="dh"><h2 id="dT">Edit roster</h2>
+    <button class="ico" id="dClose" type="button" aria-label="Close roster"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
+  <div class="db">
+    <section>
+      <label for="names">Names, one per line</label>
+      <textarea id="names" spellcheck="false" autocomplete="off"></textarea>
+      <p class="note" id="sampleNote">These are sample names. Replace them with your class.</p>
+      <p class="note">Loading replaces the pool and starts a new round.</p>
+      <button class="btn" id="load" type="button">Load into pool</button>
+      <p class="msg" id="msg" role="status"></p>
+    </section>
+    <section>
+      <h3>Saved classes</h3>
+      <ul class="clist" id="clist"></ul>
+      <p class="note" id="cempty">No saved classes yet.</p>
+      <label for="clsName">Save these names as</label>
+      <div class="inl"><input id="clsName" placeholder="Monday studio" autocomplete="off"><button class="btn sec" id="save" type="button">Save class</button></div>
+      <p class="note">Saved in this browser only.</p>
+    </section>
+    <section>
+      <h3>Numbered slips</h3>
+      <p class="note" style="margin:0 0 14px">For fully anonymous rounds, number each piece of work and draw numbers instead of names.</p>
+      <label for="num">How many slips</label>
+      <div class="inl"><input id="num" type="number" min="1" max="200" value="12" inputmode="numeric"><button class="btn sec" id="mkNum" type="button">Fill 1 to N</button></div>
+    </section>
+  </div>
+</dialog>
+<dialog class="cfm" id="confirm" role="alertdialog" aria-labelledby="cTitle" aria-describedby="cText">
+  <h2 id="cTitle"></h2><p id="cText"></p>
+  <div class="cb"><button class="btn sec" id="cCancel" type="button">Cancel</button><button class="btn" id="cOk" type="button">Confirm</button></div>
+</dialog>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const KEY='critique-picker-v1',TKEY='critique-picker-theme';
+const SAMPLE=['Amara','Bilal','Camila','Dev','Elena','Farid','Grace','Hiro','Isabel','Jonah','Keisha','Luca'];
+const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const plural=(n,w)=>`${n} ${w}${n===1?'':'s'}`;
+
+/* ---------- state (same storage key and shape as before) ---------- */
+let S=null;
+const fresh=(names,o={})=>{const items=names.map((n,i)=>({id:i+1,n}));return{items,hat:items.map(x=>x.id),drawn:[],show:S?!!S.show:false,classes:S?S.classes:{},cls:o.cls||'',label:o.label||'',sample:!!o.sample}};
+try{const v=JSON.parse(localStorage.getItem(KEY));if(v&&Array.isArray(v.items)&&Array.isArray(v.hat)&&Array.isArray(v.drawn))S=v}catch(e){}
+if(!S){S=fresh(SAMPLE,{sample:true});S.hat=S.hat.filter(id=>id!==4&&id!==7);S.drawn=[4,7]}
+if(!S.classes||typeof S.classes!=='object'||Array.isArray(S.classes))S.classes={};
+{const ids=new Set(S.items.map(x=>x.id));S.hat=S.hat.filter(id=>ids.has(id));S.drawn=S.drawn.filter(id=>ids.has(id))}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const nm=id=>(S.items.find(x=>x.id===id)||{}).n||'';
+const saved=()=>!!(S.cls&&S.classes[S.cls]);
+const curLabel=()=>saved()?S.cls:S.sample?'Sample class':S.label||(S.items.length?'Unsaved roster':'No roster');
+const inRound=()=>S.drawn.length>0&&S.hat.length>0;
+const parse=t=>{let a=t.split('\n');if(a.filter(s=>s.trim()).length===1&&t.includes(','))a=t.split(',');return a.map(s=>s.trim()).filter(Boolean).slice(0,500)};
+/* unbiased random index (unchanged) */
+const rnd=n=>{try{const a=new Uint32Array(1),lim=Math.floor(4294967296/n)*n;do crypto.getRandomValues(a);while(a[0]>=lim);return a[0]%n}catch(e){return Math.floor(Math.random()*n)}};
+const live=t=>{const l=$('live');l.textContent='';setTimeout(()=>{l.textContent=t},40)};
+const msg=t=>{$('msg').textContent=t};
+
+/* ---------- theme ---------- */
+const sysDark=matchMedia('(prefers-color-scheme: dark)');
+let chosen=null;try{const t=localStorage.getItem(TKEY);if(t==='dark'||t==='light')chosen=t}catch(e){}
+function setTheme(t,explicit){
+  document.body.dataset.theme=t;
+  for(const b of document.querySelectorAll('[data-t]'))b.setAttribute('aria-pressed',String(b.dataset.t===t));
+  if(explicit){chosen=t;try{localStorage.setItem(TKEY,t)}catch(e){}}
+}
+setTheme(chosen||(sysDark.matches?'dark':'light'));
+if(sysDark.addEventListener)sysDark.addEventListener('change',e=>{if(!chosen)setTheme(e.matches?'dark':'light')});
+for(const b of document.querySelectorAll('[data-t]'))b.addEventListener('click',()=>setTheme(b.dataset.t,true));
+
+/* ---------- fit the name to its fixed box ---------- */
+const nameEl=$('name'),nbox=$('nbox');
+function fit(){
+  const W=nbox.clientWidth,H=nbox.clientHeight;if(!W||!H)return;
+  const ph=nameEl.classList.contains('ph');
+  nameEl.style.overflowWrap='normal';
+  let lo=14,hi=Math.max(15,ph?Math.min(H*.5,120):Math.min(H,360)),best=lo;
+  for(let i=0;i<14;i++){const m=(lo+hi)/2;nameEl.style.fontSize=m+'px';if(nameEl.scrollWidth<=W+1&&nameEl.offsetHeight<=H){best=m;lo=m}else hi=m}
+  nameEl.style.fontSize=best+'px';
+  if(nameEl.scrollWidth>W+1)nameEl.style.overflowWrap='anywhere';
+}
+const nameRO=new ResizeObserver(fit);nameRO.observe(nbox);
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(fit);
+
+/* ---------- render ---------- */
+let drawing=false,cnames=[];
+function render(){
+  const h=S.hat.length,d=S.drawn.length,n=S.items.length;
+  cnames=Object.keys(S.classes).sort((a,b)=>a.localeCompare(b));
+  $('cls').innerHTML=(saved()?'':`<option value="">${esc(curLabel())}</option>`)+cnames.map(c=>`<option value="${esc(c)}"${c===S.cls?' selected':''}>${esc(c)}</option>`).join('');
+
+  let lbl,txt,ph=false;
+  if(!n){lbl='No roster loaded';txt='Add names';ph=true}
+  else if(!d){lbl='Ready to draw';txt='Ready';ph=true}
+  else{lbl='Selected for critique';txt=nm(S.drawn[d-1])}
+  $('lbl').textContent=lbl;
+  if(nameEl.textContent!==txt||nameEl.classList.contains('ph')!==ph){nameEl.textContent=txt;nameEl.classList.toggle('ph',ph);fit()}
+
+  const b=$('draw');
+  b.textContent=!n?'Add names to begin':!h?'Reset round':'Draw next name';
+  b.setAttribute('aria-disabled','false');
+  $('meta').textContent=`${d} drawn · ${h} remaining`+(n&&!h?' · round complete':'');
+  $('undo').disabled=!d;
+
+  $('hlist').innerHTML=S.drawn.map((id,i)=>{const v=esc(nm(id)),last=i===d-1;return`<li${last?' class="last"':''}><span class="n">${v}${last?'<span class="sr"> (latest)</span>':''}</span><button type="button" class="lk ret" data-back="${id}" aria-label="Return ${v} to the pool">Return</button></li>`}).join('');
+  $('hempty').hidden=d>0;
+  $('reset').disabled=!d;
+
+  $('clist').innerHTML=cnames.map((c,i)=>`<li><span class="cn">${esc(c)} <small>${plural(S.classes[c].length,'name')}</small></span>${c===S.cls?'<span class="act">Active</span>':`<button type="button" class="lk" data-load="${i}" aria-label="Load ${esc(c)}">Load</button>`}<button type="button" class="lk" data-del="${i}" aria-label="Delete ${esc(c)}">Delete</button></li>`).join('');
+  $('cempty').hidden=cnames.length>0;
+  $('sampleNote').hidden=!S.sample;
+  save();
+}
+
+/* ---------- dialogs ---------- */
+const openDlg=d=>{if(d.open)return;if(d.showModal)d.showModal();else d.setAttribute('open','')};
+const closeDlg=d=>{if(d.close&&d.open)d.close();else d.removeAttribute('open')};
+const cdlg=$('confirm');let resolver=null;
+function ask({title,text,ok}){
+  $('cTitle').textContent=title;$('cText').textContent=text;$('cOk').textContent=ok;
+  return new Promise(res=>{resolver=res;openDlg(cdlg);$('cCancel').focus()});
+}
+function settle(v){const r=resolver;resolver=null;closeDlg(cdlg);if(r)r(v)}
+$('cOk').addEventListener('click',()=>settle(true));
+$('cCancel').addEventListener('click',()=>settle(false));
+cdlg.addEventListener('cancel',e=>{e.preventDefault();settle(false)});
+cdlg.addEventListener('close',()=>{if(resolver)settle(false)});
+
+const drawer=$('drawer');
+function openDrawer(){$('names').value=S.items.map(x=>x.n).join('\n');msg('');render();openDlg(drawer);$('names').focus()}
+$('edit').addEventListener('click',openDrawer);
+$('dClose').addEventListener('click',()=>closeDlg(drawer));
+drawer.addEventListener('click',e=>{if(e.target!==drawer)return;const r=drawer.getBoundingClientRect();if(e.clientX<r.left)closeDlg(drawer)});
+
+/* ---------- actions ---------- */
+function draw(){
+  if(drawing)return;
+  if(!S.items.length){openDrawer();return}
+  if(!S.hat.length){resetRound();return}
+  drawing=true;
+  $('lbl').textContent='Drawing…';$('draw').textContent='Drawing…';$('draw').setAttribute('aria-disabled','true');$('undo').disabled=true;
+  nameEl.classList.remove('rev');nameEl.classList.add('dim');
+  setTimeout(()=>{
+    const id=S.hat.splice(rnd(S.hat.length),1)[0];S.drawn.push(id);drawing=false;
+    nameEl.classList.remove('dim');render();
+    void nameEl.offsetWidth;nameEl.classList.add('rev');
+    live(`Selected for critique: ${nm(id)}. ${S.hat.length} remaining.`);
+  },reduced.matches?0:380);
+}
+function putBack(id,refocus){
+  const i=S.drawn.indexOf(id);if(i<0||drawing)return;
+  const name=nm(id);S.drawn.splice(i,1);S.hat.push(id);render();
+  live(`Returned ${name} to the pool. ${S.hat.length} remaining.`);
+  if(refocus){const r=$('hlist').querySelectorAll('.ret');(r[Math.min(i,r.length-1)]||$('histH')).focus()}
+}
+function undo(){if(S.drawn.length)putBack(S.drawn[S.drawn.length-1])}
+async function resetRound(){
+  if(!S.drawn.length)return;
+  if(!await ask({title:'Reset round?',text:`All ${plural(S.items.length,'name')} go back into the pool and the history is cleared.`,ok:'Reset round'}))return;
+  S.hat=S.items.map(x=>x.id);S.drawn=[];render();live(`Round reset. ${plural(S.hat.length,'name')} in the pool.`);
+}
+function load(names,o){
+  S=fresh(names,o);$('names').value=names.join('\n');render();
+  live(names.length?`${curLabel()} loaded. ${plural(names.length,'name')} in the pool.`:'Roster cleared.');
+}
+const confirmNewRound=t=>inRound()?ask({title:t,text:'The current round’s progress and history will be cleared.',ok:'Continue'}):Promise.resolve(true);
+
+$('draw').addEventListener('click',draw);
+$('undo').addEventListener('click',undo);
+$('reset').addEventListener('click',resetRound);
+$('hlist').addEventListener('click',e=>{const b=e.target.closest('[data-back]');if(b)putBack(+b.dataset.back,true)});
+
+$('cls').addEventListener('change',async e=>{
+  const v=e.target.value;if(!v||!S.classes[v]){render();return}
+  if(!await confirmNewRound(`Switch to “${v}”?`)){render();return}
+  load(S.classes[v].slice(),{cls:v});
+});
+$('load').addEventListener('click',async()=>{
+  const names=parse($('names').value);
+  if(!names.length){
+    if(!S.items.length){msg('Add at least one name first.');return}
+    if(await ask({title:'Clear the roster?',text:'The pool will be empty until you add names.',ok:'Clear roster'})){load([],{});msg('Roster cleared.')}
+    return;
+  }
+  if(!await confirmNewRound('Start a new round with these names?'))return;
+  const keep=saved()&&S.classes[S.cls].join('\n')===names.join('\n');
+  load(names,{cls:keep?S.cls:''});msg(`${plural(names.length,'name')} in the pool.`);
+});
+$('save').addEventListener('click',async()=>{
+  const name=$('clsName').value.trim()||(saved()?S.cls:''),names=parse($('names').value);
+  if(!name){msg('Name the class first.');$('clsName').focus();return}
+  if(!names.length){msg('Add at least one name first.');return}
+  if(S.classes[name]&&name!==S.cls&&!await ask({title:`Replace “${name}”?`,text:'A saved class with this name already exists.',ok:'Replace'}))return;
+  S.classes[name]=names;$('clsName').value='';
+  if(names.join('\n')===S.items.map(x=>x.n).join('\n')){S.cls=name;S.sample=false;S.label='';render();msg(`Saved “${name}”.`);return}
+  if(await confirmNewRound(`Load “${name}” now?`)){load(names,{cls:name});msg(`Saved and loaded “${name}”.`)}
+  else{render();msg(`Saved “${name}”. The current round continues.`)}
+});
+$('clist').addEventListener('click',async e=>{
+  const l=e.target.closest('[data-load]'),d=e.target.closest('[data-del]');
+  if(l){const c=cnames[+l.dataset.load];if(!c)return;if(!await confirmNewRound(`Switch to “${c}”?`))return;load(S.classes[c].slice(),{cls:c});msg(`Loaded “${c}”.`)}
+  if(d){const c=cnames[+d.dataset.del];if(!c)return;
+    if(!await ask({title:`Delete “${c}”?`,text:'This removes the saved roster from this browser. The names in the current pool stay as they are.',ok:'Delete class'}))return;
+    delete S.classes[c];if(S.cls===c){S.cls='';S.label=''}render();msg(`Deleted “${c}”.`)}
+});
+$('mkNum').addEventListener('click',async()=>{
+  const n=Math.max(1,Math.min(200,parseInt($('num').value,10)||0));
+  if(!await confirmNewRound('Start a new round with numbered slips?'))return;
+  load(Array.from({length:n},(_,i)=>String(i+1)),{label:`Numbered slips · ${n}`});msg(`${plural(n,'numbered slip')} in the pool.`);
+});
+
+/* ---------- full screen ---------- */
+const app=$('app'),fsb=$('fs');
+if(document.fullscreenEnabled&&app.requestFullscreen){
+  fsb.hidden=false;
+  fsb.addEventListener('click',()=>{try{if(document.fullscreenElement)document.exitFullscreen();else app.requestFullscreen().catch(()=>{fsb.hidden=true})}catch(e){fsb.hidden=true}});
+  document.addEventListener('fullscreenchange',()=>{const on=!!document.fullscreenElement;fsb.classList.toggle('on',on);fsb.setAttribute('aria-label',on?'Exit full screen':'Enter full screen');requestAnimationFrame(fit)});
+}
+
+/* ---------- keyboard ---------- */
+document.addEventListener('keydown',e=>{
+  if(document.querySelector('dialog[open]')||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.target.closest('input,textarea,select'))return;
+  if(e.key===' '||e.key==='Enter'){if(e.target.closest('button,a'))return;e.preventDefault();draw()}
+  else if(e.key==='z'||e.key==='Z'){e.preventDefault();undo()}
+});
+
+render();
+}
+</script>
+</body>
+</html>
