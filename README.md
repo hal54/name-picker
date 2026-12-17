@@ -6,6 +6,7 @@ A random name picker for classroom critiques. It works like drawing names from a
 
 ## Features
 
+- A short how-to overlay on first visit, reopened anytime from How to use
 - Fair random draw with no repeats until the round is reset
 - Large, auto-fitting name display for projecting in class
 - History of the draw order, with undo and per-name return
